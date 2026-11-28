@@ -364,3 +364,69 @@ fn test_emit_negative_i32_uses_signext_mov() {
 	assert out.text.len == 16
 	assert out.text[4..11] == [u8(0x48), 0xC7, 0xC0, 0xFF, 0xFF, 0xFF, 0xFF]
 }
+
+// emit_one builds a one-instruction function and returns its raw text, so
+// encoding goldens can check a single instruction's bytes at offset 4.
+fn emit_one(instr mach.MachineInstr) []u8 {
+	mut mm := mach.MachineModule{ triple: 'amd64-linux-gnu' }
+	mut f := mach.MachineFunc{ name: 'enc' }
+	mut b := mach.MachineBlock{ id: 0, name: 'entry' }
+	b.instrs << instr
+	b.instrs << mach.MachineInstr{ op: .ret }
+	f.blocks << b
+	mm.funcs << f
+	t := target.parse_triple('amd64-linux-gnu') or { panic(err.msg()) }
+	return emit_amd64(mm, t) or { panic(err.msg()) }.text
+}
+
+// test_emit_imul_high_dst uses REX.R (0x4): dst=r8, src=rcx, imm=3.
+fn test_emit_imul_high_dst() {
+	text := emit_one(mach.MachineInstr{
+		op:      .imul
+		dst:     mach.reg_operand(pr(8))
+		has_dst: true
+		srcs:    [mach.reg_operand(pr(1)), mach.imm_operand(3)]
+	})
+	assert text[4..8] == [u8(0x4C), 0x6B, 0xC1, 0x03]
+}
+
+// test_emit_imul_high_src uses REX.B (0x1): dst=rax, src=r9, imm=3.
+fn test_emit_imul_high_src() {
+	text := emit_one(mach.MachineInstr{
+		op:      .imul
+		dst:     mach.reg_operand(pr(0))
+		has_dst: true
+		srcs:    [mach.reg_operand(pr(9)), mach.imm_operand(3)]
+	})
+	assert text[4..8] == [u8(0x49), 0x6B, 0xC1, 0x03]
+}
+
+// test_emit_imul_imm32 exercises the 0x69 path (imm outside imm8 range).
+fn test_emit_imul_imm32() {
+	text := emit_one(mach.MachineInstr{
+		op:      .imul
+		dst:     mach.reg_operand(pr(8))
+		has_dst: true
+		srcs:    [mach.reg_operand(pr(9)), mach.imm_operand(1000)]
+	})
+	assert text[4..11] == [u8(0x4D), 0x69, 0xC1, 0xE8, 0x03, 0x00, 0x00]
+}
+
+// test_emit_signext_mov_high_dst checks REX.B for r8 and the -2^31 boundary.
+fn test_emit_signext_mov_high_dst() {
+	text := emit_one(mach.MachineInstr{
+		op:      .movi
+		dst:     mach.reg_operand(pr(8))
+		has_dst: true
+		srcs:    [mach.imm_operand(-1)]
+	})
+	assert text[4..11] == [u8(0x49), 0xC7, 0xC0, 0xFF, 0xFF, 0xFF, 0xFF]
+
+	min := emit_one(mach.MachineInstr{
+		op:      .movi
+		dst:     mach.reg_operand(pr(9))
+		has_dst: true
+		srcs:    [mach.imm_operand(-2147483648)]
+	})
+	assert min[4..11] == [u8(0x49), 0xC7, 0xC1, 0x00, 0x00, 0x00, 0x80]
+}
