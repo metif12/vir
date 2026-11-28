@@ -430,3 +430,16 @@ fn test_emit_signext_mov_high_dst() {
 	})
 	assert min[4..11] == [u8(0x49), 0xC7, 0xC1, 0x00, 0x00, 0x00, 0x80]
 }
+
+// test_emit_large_u32_constant pins the zero-extend mov for values above
+// 2^31: 3000000000 = 0xB2D05E00 must emit B8 00 5E D0 B2 (not a truncated
+// or sign-extended form).
+fn test_emit_large_u32_constant() {
+	text := emit_one(mach.MachineInstr{
+		op:      .movi
+		dst:     mach.reg_operand(pr(0))
+		has_dst: true
+		srcs:    [mach.imm_operand(3000000000)]
+	})
+	assert text[4..9] == [u8(0xB8), 0x00, 0x5E, 0xD0, 0xB2]
+}
