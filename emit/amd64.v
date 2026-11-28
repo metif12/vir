@@ -691,12 +691,15 @@ fn (mut e Emitter) emit_modrm_mem(reg_field int, base_hw int, disp int) {
 	}
 }
 
-// emit_movi_value materializes an immediate into a register: mov imm32
-// zero-extends, so non-negative values up to 32 bits use the short form;
-// everything else (negatives included) uses movabs imm64.
+// emit_movi_value materializes an immediate into a register. Non-negative
+// values up to 32 bits use B8+r imm32 (zero-extends, 5-6 bytes); negative
+// i32 values use C7 /0 imm32 with REX.W (sign-extends, 7 bytes); everything
+// else uses movabs imm64 (10 bytes).
 fn (mut e Emitter) emit_movi_value(dst_hw int, imm i64) {
 	if imm >= 0 && imm <= i64(0xFFFFFFFF) {
 		e.emit_mov_imm32(dst_hw, u32(imm))
+	} else if imm >= -2147483648 && imm <= 2147483647 {
+		e.emit_mov_imm32_signext(dst_hw, u32(imm))
 	} else {
 		e.emit_mov_imm64(dst_hw, u64(imm))
 	}
@@ -708,6 +711,19 @@ fn (mut e Emitter) emit_mov_imm32(dst_hw int, imm u32) {
 		e.emit(0x41) // REX.B
 	}
 	e.emit(u8(0xB8 | (dst_hw & 7)))
+	e.emit_u32(imm)
+}
+
+// emit_mov_imm32_signext encodes REX.W mov r/m64, imm32 (C7 /0), which
+// sign-extends the imm32 into 64 bits. Used for negative i32 constants.
+fn (mut e Emitter) emit_mov_imm32_signext(dst_hw int, imm u32) {
+	mut rex := u8(0x48) // REX.W
+	if dst_hw >= 8 {
+		rex |= 1 // REX.B extends the r/m field
+	}
+	e.emit(rex)
+	e.emit(0xC7)
+	e.emit(u8(0xC0 | (dst_hw & 7))) // mod=11, reg=/0, r/m=dst
 	e.emit_u32(imm)
 }
 

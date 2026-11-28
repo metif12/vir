@@ -341,3 +341,26 @@ fn test_emit_three_operand_imul() {
 	// No extra mov opcode between prologue and the imul.
 	assert out.text.len == 4 + 4 + 5 // prologue + imul + mov rsp/rbp + pop + ret
 }
+
+// test_emit_negative_i32_uses_signext_mov checks that -1 materializes with
+// the 7-byte sign-extended mov (48 C7 C0 FF FF FF FF), not a 10-byte movabs.
+fn test_emit_negative_i32_uses_signext_mov() {
+	rax := pr(0)
+	mut mm := mach.MachineModule{ triple: 'amd64-linux-gnu' }
+	mut f := mach.MachineFunc{ name: 'neg1' }
+	mut b := mach.MachineBlock{ id: 0, name: 'entry' }
+	b.instrs << mach.MachineInstr{
+		op:      .movi
+		dst:     mach.reg_operand(rax)
+		has_dst: true
+		srcs:    [mach.imm_operand(-1)]
+	}
+	b.instrs << mach.MachineInstr{ op: .ret }
+	f.blocks << b
+	mm.funcs << f
+	t := target.parse_triple('amd64-linux-gnu')!
+	out := emit_amd64(mm, t)!
+	// prologue (4) + mov (7) + epilogue (5) = 16 bytes.
+	assert out.text.len == 16
+	assert out.text[4..11] == [u8(0x48), 0xC7, 0xC0, 0xFF, 0xFF, 0xFF, 0xFF]
+}
