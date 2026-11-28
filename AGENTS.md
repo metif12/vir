@@ -40,7 +40,8 @@ V-native SSA compiler backend. Stock **V 0.5.2** on PATH is required.
   boolean has one SSA user; `isel_test.v` pins both the multi-use guard and
   the single-use fast path. Don't weaken that guard — a second use would read
   an undefined register. Emitter goldens pin high-register REX bits for imul
-  and sign-extended mov; keep them when touching encodings.
+  and sign-extended mov; keep them when touching encodings. For `imul dst,dst,imm`
+  a high dst needs BOTH REX.R and REX.B (dst is in both ModRM fields).
 - `tools/*.v` run via `v run tools/<name>.v`. `cminus_diff`, `fuzz_diff`,
   `vmini_diff` need WSL with gcc; `coff_diff` runs native Windows exes;
   MachO output is link-validated only (`lld -flavor darwin`), it cannot execute

@@ -814,11 +814,12 @@ fn (mut e Emitter) emit_imul_reg_imm(dst_hw int, src_hw int, imm i64) {
 }
 
 // emit_imul_imm encodes the three-operand form imul dst, dst, imm using
-// 0x6B imm8 when it fits, else 0x69 imm32.
+// 0x6B imm8 when it fits, else 0x69 imm32. dst occupies BOTH ModRM fields
+// (reg and r/m), so a high dst needs REX.R and REX.B.
 fn (mut e Emitter) emit_imul_imm(dst_hw int, imm i64) {
 	mut rex := u8(0x48)
 	if dst_hw >= 8 {
-		rex |= 1
+		rex |= 5 // REX.R | REX.B --- both reg and r/m name dst
 	}
 	e.emit(rex)
 	modrm := u8(0xC0 | ((dst_hw & 7) << 3) | (dst_hw & 7))
