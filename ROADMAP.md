@@ -1,6 +1,9 @@
 # Roadmap — vir v1 (mirrors tracking issue)
 
 v0.1.0 tagged 2026-11-23: all Part 2 milestones plus every post-v1 item below.
+v0.1.1 tagged 2026-11-29: ISel optimizations (branch fusion, constant
+rematerialization, three-operand imul, sign-extended mov) — ~3.3x faster
+loop code and smaller objects, differentials and determinism green.
 
 ## Part 1 — vlang/v readiness (PRs from fork)
 - [ ] A1 IR surface: spec, version const, `ir_text.v`, round-trips
